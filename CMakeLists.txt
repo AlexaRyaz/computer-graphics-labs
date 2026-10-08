@@ -12,7 +12,7 @@ elseif(APPLE)
 elseif(WIN32)
 	if(MSVC)
 		target_compile_options(${PROJECT_NAME} PRIVATE /W4 /wd4201)
-		target_link_options(${PROJECT_NAME} PRIVATE /subsystem:windows /entry:mainCRTStartup)
+		#target_link_options(${PROJECT_NAME} PRIVATE /subsystem:windows /entry:mainCRTStartup)
 	else()
 		target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wextra -Wno-missing-field-initializers)
 		target_link_options(${PROJECT_NAME} PRIVATE -mwindows)
@@ -104,9 +104,19 @@ if(GLSLC_FOUND)
 	# To compile shader file, use compile_shader function with a file name
 	# of a shader inside shaders directory. See example below:
 
-	# compile_shader(example.vert)
-	# compile_shader(example.frag)
+	compile_shader(shader.vert)
+	compile_shader(shader.frag)
 
 	add_custom_target(shaders DEPENDS ${_SHADER_BINARIES})
 	add_dependencies(${PROJECT_NAME} shaders)
+
+		# Автоматически копируем папку shaders к исполняемому файлу
+	add_custom_command(
+		TARGET ${PROJECT_NAME} POST_BUILD
+		COMMAND ${CMAKE_COMMAND} -E copy_directory
+		${CMAKE_SOURCE_DIR}/shaders
+		$<TARGET_FILE_DIR:${PROJECT_NAME}>/shaders
+		COMMENT "Copying shaders directory to build folder..."
+	)
+
 endif()
