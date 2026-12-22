@@ -244,6 +244,15 @@ void drawImGUI() {
 }
 
 bool rebuildSwapchain(uint32_t width, uint32_t height) {
+	if (width == 0 || height == 0) {
+		// Окно могли свернуть/переместить: используем последний известный размер.
+		width = context.swapchain_extent.width;
+		height = context.swapchain_extent.height;
+	}
+	if (width == 0 || height == 0) {
+		return false;
+	}
+
 	vkQueueWaitIdle(context.graphics_queue);
 
 	vkb::SwapchainBuilder sb(context.physical_device, context.device, vk_surface,
@@ -256,7 +265,8 @@ bool rebuildSwapchain(uint32_t width, uint32_t height) {
 					   .set_old_swapchain(vk_swapchain)
 					   .build();
 	if (!sb_result) {
-		std::cerr << sb_result.error().message() << '\n';
+		std::cerr << "Failed to rebuild swapchain: " << sb_result.error().message() << '\n';
+		return false;
 	}
 
 	auto vkb_swapchain = sb_result.value();
@@ -421,6 +431,12 @@ bool initialize(GLFWwindow* const window) {
 		std::cerr << "No supported depth/stencil attachment format found\n";
 		return false;
 	}
+
+	// Анизотропная фильтрация сохраняет детали текстур на гранях,
+	// которые уходят в перспективу. Включаем, только если GPU её умеет.
+	VkPhysicalDeviceFeatures desired_features{};
+	desired_features.samplerAnisotropy = VK_TRUE;
+	vkb_physical_device.enable_features_if_present(desired_features);
 
 	vkb::DeviceBuilder db(vkb_physical_device);
 
@@ -786,7 +802,7 @@ void submitAndPresent() {
 	    result == VK_SUBOPTIMAL_KHR ||
 	    vk_swapchain_resize_require) {
 		rebuildSwapchain(vk_swapchain_resize_width, vk_swapchain_resize_height);
-	} else {
+	} else if (result != VK_SUCCESS) {
 		std::cerr << "Failed to present Vulkan swapchain image\n";
 	}
 }

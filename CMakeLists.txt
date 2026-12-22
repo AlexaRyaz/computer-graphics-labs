@@ -11,7 +11,7 @@ elseif(APPLE)
 	target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wextra -Wno-missing-field-initializers)
 elseif(WIN32)
 	if(MSVC)
-		target_compile_options(${PROJECT_NAME} PRIVATE /W4 /wd4201)
+		target_compile_options(${PROJECT_NAME} PRIVATE /W4 /wd4201 /utf-8)
 		#target_link_options(${PROJECT_NAME} PRIVATE /subsystem:windows /entry:mainCRTStartup)
 	else()
 		target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wextra -Wno-missing-field-initializers)
@@ -83,6 +83,9 @@ target_sources(${PROJECT_NAME} PRIVATE
 
 # Compile shaders
 find_program(GLSLC_FOUND glslc)
+if(NOT GLSLC_FOUND AND Vulkan_GLSLC_EXECUTABLE)
+	set(GLSLC_FOUND ${Vulkan_GLSLC_EXECUTABLE})
+endif()
 if(GLSLC_FOUND)
 	set(_SHADER_BINARIES)
 
@@ -93,7 +96,7 @@ if(GLSLC_FOUND)
 
 		add_custom_command(
 			OUTPUT ${SHADER_BINARY_PATH}
-			COMMAND glslc ${SHADER_SOURCE} -o ${SHADER_BINARY_PATH}
+			COMMAND "${GLSLC_FOUND}" ${SHADER_SOURCE} -o ${SHADER_BINARY_PATH}
 			DEPENDS ${SHADER_SOURCE}
 			COMMENT "Compiling ${SHADER_FILE} shader"
 		)
@@ -106,6 +109,8 @@ if(GLSLC_FOUND)
 
 	compile_shader(shader.vert)
 	compile_shader(shader.frag)
+	compile_shader(marker.vert)
+	compile_shader(marker.frag)
 
 	add_custom_target(shaders DEPENDS ${_SHADER_BINARIES})
 	add_dependencies(${PROJECT_NAME} shaders)
