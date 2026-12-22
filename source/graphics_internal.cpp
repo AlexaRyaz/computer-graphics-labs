@@ -244,6 +244,15 @@ void drawImGUI() {
 }
 
 bool rebuildSwapchain(uint32_t width, uint32_t height) {
+	if (width == 0 || height == 0) {
+		// Окно могли свернуть/переместить: используем последний известный размер.
+		width = context.swapchain_extent.width;
+		height = context.swapchain_extent.height;
+	}
+	if (width == 0 || height == 0) {
+		return false;
+	}
+
 	vkQueueWaitIdle(context.graphics_queue);
 
 	vkb::SwapchainBuilder sb(context.physical_device, context.device, vk_surface,
@@ -256,7 +265,8 @@ bool rebuildSwapchain(uint32_t width, uint32_t height) {
 					   .set_old_swapchain(vk_swapchain)
 					   .build();
 	if (!sb_result) {
-		std::cerr << sb_result.error().message() << '\n';
+		std::cerr << "Failed to rebuild swapchain: " << sb_result.error().message() << '\n';
+		return false;
 	}
 
 	auto vkb_swapchain = sb_result.value();
@@ -389,7 +399,9 @@ Context context;
 bool initialize(GLFWwindow* const window) {
 	vkb::InstanceBuilder ib;
 
-	auto ibr = ib.require_api_version(VK_MAKE_VERSION(1, 1, 0))
+	// Vulkan 1.3 нужен для dynamic rendering (ЛР4): проход тени рисуется
+	// без VkRenderPass/VkFramebuffer.
+	auto ibr = ib.require_api_version(VK_MAKE_VERSION(1, 3, 0))
 				 .request_validation_layers()
 				 .build();
 
@@ -419,6 +431,21 @@ bool initialize(GLFWwindow* const window) {
 	vk_depth_buffer_format = selectDepthFormat(vkb_physical_device.physical_device);
 	if (vk_depth_buffer_format == VK_FORMAT_UNDEFINED) {
 		std::cerr << "No supported depth/stencil attachment format found\n";
+		return false;
+	}
+
+	// Анизотропная фильтрация сохраняет детали текстур на гранях,
+	// которые уходят в перспективу. Включаем, только если GPU её умеет.
+	VkPhysicalDeviceFeatures desired_features{};
+	desired_features.samplerAnisotropy = VK_TRUE;
+	vkb_physical_device.enable_features_if_present(desired_features);
+
+	// ЛР4: без этой возможности нельзя использовать vkCmdBeginRendering.
+	VkPhysicalDeviceVulkan13Features features13{};
+	features13.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES;
+	features13.dynamicRendering = VK_TRUE;
+	if (!vkb_physical_device.enable_extension_features_if_present(features13)) {
+		std::cerr << "Dynamic rendering (Vulkan 1.3) is not supported by the selected GPU\n";
 		return false;
 	}
 
@@ -786,7 +813,7 @@ void submitAndPresent() {
 	    result == VK_SUBOPTIMAL_KHR ||
 	    vk_swapchain_resize_require) {
 		rebuildSwapchain(vk_swapchain_resize_width, vk_swapchain_resize_height);
-	} else {
+	} else if (result != VK_SUCCESS) {
 		std::cerr << "Failed to present Vulkan swapchain image\n";
 	}
 }

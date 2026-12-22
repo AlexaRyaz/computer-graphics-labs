@@ -54,6 +54,33 @@ int main() {
 		goto err_imgui_init;
 	}
 
+	// ============================================================================
+	// ДОБАВЛЕНО: НАСТРОЙКА КИРИЛЛИЦЫ ДЛЯ ШРИФТОВ IMGUI
+	// ============================================================================
+	{
+		ImGuiIO& io = ImGui::GetIO();
+		
+		// 1. Создаем конфигурацию шрифта
+		ImFontConfig font_config;
+		font_config.SizePixels = 16.0f;
+		
+		// 2. Добавляем стандартный шрифт для базовой латиницы (ASCII)
+		io.Fonts->AddFontDefault(&font_config);
+		
+		// 3. Подгружаем системный Arial для поддержки кириллических глифов (русских букв)
+		// Для Windows:
+		io.Fonts->AddFontFromFileTTF(
+			"C:\\Windows\\Fonts\\Arial.ttf", 
+			16.0f, 
+			nullptr, 
+			io.Fonts->GetGlyphRangesCyrillic()
+		);
+		
+		// Если вы работаете на Linux, раскомментируйте строчку ниже, а виндовую закомментируйте:
+		// io.Fonts->AddFontFromFileTTF("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 16.0f, nullptr, io.Fonts->GetGlyphRangesCyrillic());
+	}
+	//
+
 	if (!ImGui_ImplGlfw_InitForVulkan(glfw_window, true)) {
 		std::cerr << "Failed to initialize ImGUI GLFW backend for Vulkan renderer\n";
 		status = EXIT_FAILURE;
@@ -70,6 +97,23 @@ int main() {
 		std::cerr << "Failed to initialize application\n";
 		status = EXIT_FAILURE;
 		goto err_application_init;
+	}
+	{
+		ImGuiIO& io = ImGui::GetIO();
+		io.Fonts->Clear(); // Очищаем старый атлас без русских букв
+
+		// Загружаем шрифт заново с поддержкой кириллицы
+		io.Fonts->AddFontFromFileTTF(
+			"C:\\Windows\\Fonts\\Arial.ttf", 
+			16.0f, 
+			nullptr, 
+			io.Fonts->GetGlyphRangesCyrillic()
+		);
+
+		// Если вы используете собственный контекст Vulkan, для создания текстуры "на лету" 
+		// ImGui требует команду дестроя старых объектов, но бэкенд обновит их автоматически при вызове NewFrame.
+		// На некоторых фреймворках нужно вызвать встроенный метод создания текстуры:
+		// ImGui_ImplVulkan_CreateFontsTexture(); 
 	}
 
 	while (!glfwWindowShouldClose(glfw_window)) {
